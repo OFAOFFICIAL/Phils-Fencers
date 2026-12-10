@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lesson Billing & Monthly Invoices</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: #0f172a; color: #fff; padding: 1rem 1.5rem;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .container { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 0.6rem 0.75rem; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.95rem;
+    }
+    input[readonly] { background: #f8fafc; font-weight: 700; color: #0f172a; }
+    button {
+      background: var(--primary); color: #fff; border: none; padding: 0.65rem 1.1rem;
+      border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.95rem;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #475569; }
+    button.sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+    button.danger { background: var(--danger); }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; }
+    .badge {
+      padding: 0.25rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+    }
+    .badge.paid { background: #dcfce7; color: #166534; }
+    .badge.unpaid { background: #fee2e2; color: #991b1b; }
+    .total-banner {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+      padding: 1rem; margin-top: 1rem; display: flex; justify-content: space-between; align-items: center;
+    }
+    .total-banner span { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
+    .hidden { display: none; }
+    .msg { margin-top: 0.75rem; font-size: 0.9rem; font-weight: 600; }
+    .msg.err { color: var(--danger); }
+    .msg.ok { color: var(--success); }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Lesson Fee & Invoice Portal</h1>
+  <div id="userBar" class="hidden">
+    <span id="userEmail" style="margin-right: 1rem; font-size: 0.9rem;"></span>
+    <button class="secondary sm" onclick="signOut()">Log Out</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- AUTH VIEW -->
+  <div id="authCard" class="card" style="max-width: 420px; margin: 3rem auto;">
+    <h2 id="authTitle">Sign In</h2>
+    <p style="color: var(--muted); font-size: 0.9rem;">
+      Parents & athletes: sign in or create an account using the email registered with your coach.
+    </p>
+    <div style="margin-bottom: 1rem;">
+      <label>Email</label>
+      <input type="email" id="emailInput" placeholder="parent@example.com" />
+    </div>
+    <div style="margin-bottom: 1rem;">
+      <label>Password</label>
+      <input type="password" id="passwordInput" placeholder="••••••••" />
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      <button onclick="handleAuth('signin')">Log In</button>
+      <button class="secondary" onclick="handleAuth('signup')">First-Time Sign Up</button>
+    </div>
+    <div id="authMsg" class="msg"></div>
+  </div>
+
+  <!-- ADMIN VIEW -->
+  <div id="adminView" class="hidden">
+    <!-- Add Student / Set Rate -->
+    <div class="card">
+      <h2>1. Add Student & Default Hourly Rate</h2>
+      <div class="grid">
+        <div>
+          <label>Athlete / Student Name</label>
+          <input type="text" id="newStudentName" placeholder="Alex Smith" />
+        </div>
+        <div>
+          <label>Parent / Athlete Login Email</label>
+          <input type="email" id="newParentEmail" placeholder="parent@example.com" />
+        </div>
+        <div>
+          <label>Hourly Rate ($)</label>
+          <input type="number" id="newHourlyRate" value="60" step="0.01" />
+        </div>
+      </div>
+      <button style="margin-top: 1rem;" onclick="addStudent()">Save Student</button>
+      <div id="studentMsg" class="msg"></div>
+    </div>
+
+    <!-- Enter Monthly Lessons -->
+    <div class="card">
+      <h2>2. Calculate & Publish Monthly Invoice</h2>
+      <div class="grid">
+        <div>
+          <label>Select Student</label>
+          <select id="studentSelect" onchange="onStudentSelect()"></select>
+        </div>
+        <div>
+          <label>Billing Month</label>
+          <input type="month" id="billingMonth" />
+        </div>
+        <div>
+          <label>Number of Lessons</label>
+          <input type="number" id="lessonCount" value="4" min="0" oninput="recalcTotal()" />
+        </div>
+        <div>
+          <label>Lesson Length (Minutes)</label>
+          <input type="number" id="lessonLength" value="60" min="5" step="5" oninput="recalcTotal()" />
+        </div>
+        <div>
+          <label>Hourly Rate ($)</label>
+          <input type="number" id="rateInput" value="60" step="0.01" oninput="recalcTotal()" />
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="statusSelect">
+            <option value="Unpaid">Unpaid</option>
+            <option value="Paid">Paid</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top: 1rem;">
+        <label>Notes (Optional — e.g., lesson dates)</label>
+        <input type="text" id="notesInput" placeholder="Dec 3, Dec 10, Dec 17, Dec 24" />
+      </div>
+
+      <div class="total-banner">
+        <div>
+          <strong>Calculated Monthly Total:</strong>
+          <div id="calcBreakdown" style="font-size: 0.85rem; color: var(--muted);"></div>
+        </div>
+        <span id="liveTotal">$240.00</span>
+      </div>
+
+      <button style="margin-top: 1rem;" onclick="saveInvoice()">Save / Update Monthly Invoice</button>
+      <div id="invoiceMsg" class="msg"></div>
+    </div>
+
+    <!-- All Invoices Table -->
+    <div class="card">
+      <h2>3. All Monthly Invoices</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Student</th>
+            <th>Lessons × Length</th>
+            <th>Rate</th>
+            <th>Total Owing</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminInvoicesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CLIENT (PARENT / ATHLETE) VIEW -->
+  <div id="clientView" class="hidden">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>Your Monthly Lesson Invoices</h2>
+        <button class="secondary sm no-print" onclick="window.print()">Print / Save PDF</button>
+      </div>
+      <p style="color: var(--muted); font-size: 0.9rem;">
+        Showing invoices linked to <strong id="clientEmailLabel"></strong>.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Athlete</th>
+            <th>Lessons</th>
+            <th>Length</th>
+            <th>Hourly Rate</th>
+            <th>Total Owing</th>
+            <th>Status</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="clientInvoicesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // REPLACE THESE WITH YOUR SUPABASE PROJECT CREDENTIALS
+  const SUPABASE_URL = "https://tydkdwofshgcgnfmvldo.supabase.co/rest/v1/";
+  const SUPABASE_ANON_KEY = "sb_publishable_iBux0eeaDanweOpCHRh8lw_EYUsCpqN";
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let studentsCache = [];
+
+  // Set default billing month to current YYYY-MM
+  document.getElementById("billingMonth").value = new Date().toISOString().slice(0, 7);
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      await loadDashboard(session.user);
+    }
+    sb.auth.onAuthStateChange(async (_event, session) => {
+      if (session) await loadDashboard(session.user);
+      else showAuth();
+    });
+  }
+
+  function showAuth() {
+    document.getElementById("authCard").classList.remove("hidden");
+    document.getElementById("userBar").classList.add("hidden");
+    document.getElementById("adminView").classList.add("hidden");
+    document.getElementById("clientView").classList.add("hidden");
+  }
+
+  async function handleAuth(mode) {
+    const email = document.getElementById("emailInput").value.trim();
+    const password = document.getElementById("passwordInput").value;
+    const msg = document.getElementById("authMsg");
+    msg.textContent = "";
+
+    const res = mode === "signin"
+      ? await sb.auth.signInWithPassword({ email, password })
+      : await sb.auth.signUp({ email, password });
+
+    if (res.error) {
+      msg.className = "msg err";
+      msg.textContent = res.error.message;
+    } else if (mode === "signup") {
+      msg.className = "msg ok";
+      msg.textContent = "Account created! If email confirmation is enabled, check your inbox; otherwise you are signed in.";
+    }
+  }
+
+  async function signOut() {
+    await sb.auth.signOut();
+    showAuth();
+  }
+
+  async function loadDashboard(user) {
+    document.getElementById("authCard").classList.add("hidden");
+    document.getElementById("userBar").classList.remove("hidden");
+    document.getElementById("userEmail").textContent = user.email;
+
+    const { data: profile } = await sb
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profile && profile.role === "admin") {
+      document.getElementById("adminView").classList.remove("hidden");
+      document.getElementById("clientView").classList.add("hidden");
+      await loadStudents();
+      await loadAdminInvoices();
+      recalcTotal();
+    } else {
+      document.getElementById("clientView").classList.remove("hidden");
+      document.getElementById("adminView").classList.add("hidden");
+      document.getElementById("clientEmailLabel").textContent = user.email;
+      await loadClientInvoices();
+    }
+  }
+
+  // ADMIN FUNCTIONS
+  async function addStudent() {
+    const student_name = document.getElementById("newStudentName").value.trim();
+    const parent_email = document.getElementById("newParentEmail").value.trim().toLowerCase();
+    const default_hourly_rate = parseFloat(document.getElementById("newHourlyRate").value) || 0;
+    const msg = document.getElementById("studentMsg");
+
+    if (!student_name || !parent_email) {
+      msg.className = "msg err";
+      msg.textContent = "Please enter both the student's name and login email.";
+      return;
+    }
+
+    const { error } = await sb.from("students").insert([{ student_name, parent_email, default_hourly_rate }]);
+    if (error) {
+      msg.className = "msg err";
+      msg.textContent = error.message;
+    } else {
+      msg.className = "msg ok";
+      msg.textContent = `Saved ${student_name}!`;
+      document.getElementById("newStudentName").value = "";
+      document.getElementById("newParentEmail").value = "";
+      await loadStudents();
+    }
+  }
+
+  async function loadStudents() {
+    const { data } = await sb.from("students").select("*").order("student_name");
+    studentsCache = data || [];
+    const select = document.getElementById("studentSelect");
+    select.innerHTML = studentsCache.map(s =>
+      `<option value="${s.id}" data-rate="${s.default_hourly_rate}">${s.student_name} (${s.parent_email})</option>`
+    ).join("");
+    onStudentSelect();
+  }
+
+  function onStudentSelect() {
+    const select = document.getElementById("studentSelect");
+    const opt = select.options[select.selectedIndex];
+    if (opt) {
+      document.getElementById("rateInput").value = opt.dataset.rate;
+      recalcTotal();
+    }
+  }
+
+  function recalcTotal() {
+    const count = parseFloat(document.getElementById("lessonCount").value) || 0;
+    const mins = parseFloat(document.getElementById("lessonLength").value) || 0;
+    const rate = parseFloat(document.getElementById("rateInput").value) || 0;
+    const total = count * (mins / 60) * rate;
+    document.getElementById("liveTotal").textContent = `$${total.toFixed(2)}`;
+    document.getElementById("calcBreakdown").textContent =
+      `${count} lessons × ${mins} mins (${(count * mins / 60).toFixed(2)} hrs) @ $${rate.toFixed(2)}/hr`;
+  }
+
+  async function saveInvoice() {
+    const student_id = document.getElementById("studentSelect").value;
+    const billing_month = document.getElementById("billingMonth").value;
+    const lesson_count = parseInt(document.getElementById("lessonCount").value, 10) || 0;
+    const lesson_length_mins = parseInt(document.getElementById("lessonLength").value, 10) || 0;
+    const hourly_rate = parseFloat(document.getElementById("rateInput").value) || 0;
+    const status = document.getElementById("statusSelect").value;
+    const notes = document.getElementById("notesInput").value.trim();
+    const msg = document.getElementById("invoiceMsg");
+
+    if (!student_id || !billing_month) {
+      msg.className = "msg err";
+      msg.textContent = "Please select a student and billing month.";
+      return;
+    }
+
+    const { error } = await sb.from("invoices").upsert(
+      [{ student_id, billing_month, lesson_count, lesson_length_mins, hourly_rate, status, notes }],
+      { onConflict: "student_id,billing_month" }
+    );
+
+    if (error) {
+      msg.className = "msg err";
+      msg.textContent = error.message;
+    } else {
+      msg.className = "msg ok";
+      msg.textContent = "Monthly invoice saved and live for the parent/athlete!";
+      await loadAdminInvoices();
+    }
+  }
+
+  async function loadAdminInvoices() {
+    const { data } = await sb
+      .from("invoices")
+      .select("*, students(student_name, parent_email)")
+      .order("billing_month", { ascending: false });
+
+    const tbody = document.getElementById("adminInvoicesBody");
+    tbody.innerHTML = (data || []).map(inv => `
+      <tr>
+        <td><strong>${inv.billing_month}</strong></td>
+        <td>${inv.students?.student_name || "—"}<br><small style="color:var(--muted)">${inv.students?.parent_email || ""}</small></td>
+        <td>${inv.lesson_count} × ${inv.lesson_length_mins} min</td>
+        <td>$${Number(inv.hourly_rate).toFixed(2)}/hr</td>
+        <td><strong>$${Number(inv.total_owing).toFixed(2)}</strong></td>
+        <td><span class="badge ${inv.status.toLowerCase()}">${inv.status}</span></td>
+        <td>
+          <button class="sm secondary" onclick="togglePaid('${inv.id}', '${inv.status}')">
+            Mark ${inv.status === "Paid" ? "Unpaid" : "Paid"}
+          </button>
+          <button class="sm danger" onclick="deleteInvoice('${inv.id}')">Delete</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  async function togglePaid(id, currentStatus) {
+    const next = currentStatus === "Paid" ? "Unpaid" : "Paid";
+    await sb.from("invoices").update({ status: next }).eq("id", id);
+    await loadAdminInvoices();
+  }
+
+  async function deleteInvoice(id) {
+    if (!confirm("Delete this invoice?")) return;
+    await sb.from("invoices").delete().eq("id", id);
+    await loadAdminInvoices();
+  }
+
+  // CLIENT FUNCTIONS
+  async function loadClientInvoices() {
+    const { data } = await sb
+      .from("invoices")
+      .select("*, students(student_name)")
+      .order("billing_month", { ascending: false });
+
+    const tbody = document.getElementById("clientInvoicesBody");
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted)">No invoices found for this email address yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = data.map(inv => `
+      <tr>
+        <td><strong>${inv.billing_month}</strong></td>
+        <td>${inv.students?.student_name || "—"}</td>
+        <td>${inv.lesson_count}</td>
+        <td>${inv.lesson_length_mins} mins</td>
+        <td>$${Number(inv.hourly_rate).toFixed(2)}/hr</td>
+        <td><strong>$${Number(inv.total_owing).toFixed(2)}</strong></td>
+        <td><span class="badge ${inv.status.toLowerCase()}">${inv.status}</span></td>
+        <td>${inv.notes || "—"}</td>
+      </tr>
+    `).join("");
+  }
+
+  init();
+</script>
+</body>
+</html>

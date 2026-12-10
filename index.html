@@ -34,9 +34,8 @@
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--muted); }
     input, select {
       width: 100%; padding: 0.6rem 0.75rem; border: 1px solid var(--border);
-      border-radius: 6px; font-size: 0.95rem;
+      border-radius: 6px; font-size: 0.95rem; background: #fff;
     }
-    input[readonly] { background: #f8fafc; font-weight: 700; color: #0f172a; }
     button {
       background: var(--primary); color: #fff; border: none; padding: 0.65rem 1.1rem;
       border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.95rem;
@@ -87,69 +86,67 @@
       Parents & athletes: sign in or create an account using the email registered with your coach.
     </p>
     <div style="margin-bottom: 1rem;">
-      <label>Email</label>
+      <label for="emailInput">Email</label>
       <input type="email" id="emailInput" placeholder="parent@example.com" />
     </div>
     <div style="margin-bottom: 1rem;">
-      <label>Password</label>
+      <label for="passwordInput">Password</label>
       <input type="password" id="passwordInput" placeholder="••••••••" />
     </div>
     <div style="display: flex; gap: 0.5rem;">
-      <button onclick="handleAuth('signin')">Log In</button>
-      <button class="secondary" onclick="handleAuth('signup')">First-Time Sign Up</button>
+      <button type="button" onclick="handleAuth('signin')">Log In</button>
+      <button type="button" class="secondary" onclick="handleAuth('signup')">First-Time Sign Up</button>
     </div>
     <div id="authMsg" class="msg"></div>
   </div>
 
   <!-- ADMIN VIEW -->
   <div id="adminView" class="hidden">
-    <!-- Add Student / Set Rate -->
     <div class="card">
       <h2>1. Add Student & Default Hourly Rate</h2>
       <div class="grid">
         <div>
-          <label>Athlete / Student Name</label>
+          <label for="newStudentName">Athlete / Student Name</label>
           <input type="text" id="newStudentName" placeholder="Alex Smith" />
         </div>
         <div>
-          <label>Parent / Athlete Login Email</label>
+          <label for="newParentEmail">Parent / Athlete Login Email</label>
           <input type="email" id="newParentEmail" placeholder="parent@example.com" />
         </div>
         <div>
-          <label>Hourly Rate ($)</label>
+          <label for="newHourlyRate">Hourly Rate ($)</label>
           <input type="number" id="newHourlyRate" value="60" step="0.01" />
         </div>
       </div>
-      <button style="margin-top: 1rem;" onclick="addStudent()">Save Student</button>
+      <button type="button" style="margin-top: 1rem;" onclick="addStudent()">Save Student</button>
       <div id="studentMsg" class="msg"></div>
     </div>
 
-    <!-- Enter Monthly Lessons -->
     <div class="card">
       <h2>2. Calculate & Publish Monthly Invoice</h2>
       <div class="grid">
         <div>
-          <label>Select Student</label>
+          <label for="studentSelect">Select Student</label>
           <select id="studentSelect" onchange="onStudentSelect()"></select>
         </div>
         <div>
-          <label>Billing Month</label>
+          <label for="billingMonth">Billing Month</label>
           <input type="month" id="billingMonth" />
         </div>
         <div>
-          <label>Number of Lessons</label>
+          <label for="lessonCount">Number of Lessons</label>
           <input type="number" id="lessonCount" value="4" min="0" oninput="recalcTotal()" />
         </div>
         <div>
-          <label>Lesson Length (Minutes)</label>
+          <label for="lessonLength">Lesson Length (Minutes)</label>
           <input type="number" id="lessonLength" value="60" min="5" step="5" oninput="recalcTotal()" />
         </div>
         <div>
-          <label>Hourly Rate ($)</label>
+          <label for="rateInput">Hourly Rate ($)</label>
           <input type="number" id="rateInput" value="60" step="0.01" oninput="recalcTotal()" />
         </div>
         <div>
-          <label>Status</label>
+          <label for="statusSelect">Status</label>
           <select id="statusSelect">
             <option value="Unpaid">Unpaid</option>
             <option value="Paid">Paid</option>
@@ -157,7 +154,7 @@
         </div>
       </div>
       <div style="margin-top: 1rem;">
-        <label>Notes (Optional — e.g., lesson dates)</label>
+        <label for="notesInput">Notes (Optional — e.g., lesson dates)</label>
         <input type="text" id="notesInput" placeholder="Dec 3, Dec 10, Dec 17, Dec 24" />
       </div>
 
@@ -166,16 +163,16 @@
           <strong>Calculated Monthly Total:</strong>
           <div id="calcBreakdown" style="font-size: 0.85rem; color: var(--muted);"></div>
         </div>
-        <span id="liveTotal">$240.00</span>
+        <span id="liveTotal">$0.00</span>
       </div>
 
-      <button style="margin-top: 1rem;" onclick="saveInvoice()">Save / Update Monthly Invoice</button>
+      <button type="button" style="margin-top: 1rem;" onclick="saveInvoice()">Save / Update Monthly Invoice</button>
       <div id="invoiceMsg" class="msg"></div>
     </div>
 
-    <!-- All Invoices Table -->
     <div class="card">
       <h2>3. All Monthly Invoices</h2>
+      <div id="adminTableMsg" class="msg"></div>
       <table>
         <thead>
           <tr>
@@ -198,11 +195,12 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h2>Your Monthly Lesson Invoices</h2>
-        <button class="secondary sm no-print" onclick="window.print()">Print / Save PDF</button>
+        <button type="button" class="secondary sm no-print" onclick="window.print()">Print / Save PDF</button>
       </div>
       <p style="color: var(--muted); font-size: 0.9rem;">
         Showing invoices linked to <strong id="clientEmailLabel"></strong>.
       </p>
+      <div id="clientTableMsg" class="msg"></div>
       <table>
         <thead>
           <tr>
@@ -223,24 +221,66 @@
 </div>
 
 <script>
-  // REPLACE THESE WITH YOUR SUPABASE PROJECT CREDENTIALS
+  // REPLACE SUPABASE_ANON_KEY WITH YOUR PROJECT'S ANON / PUBLIC KEY FROM SUPABASE -> PROJECT SETTINGS -> API
   const SUPABASE_URL = "https://tydkdwofshgcgnfmvldo.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_iBux0eeaDanweOpCHRh8lw_EYUsCpqN";
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const sb = (window.supabase && SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.startsWith("YOUR_"))
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
 
   let studentsCache = [];
 
-  // Set default billing month to current YYYY-MM
   document.getElementById("billingMonth").value = new Date().toISOString().slice(0, 7);
+  recalcTotal();
+
+  function setMsg(elId, text, type = "err") {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.className = `msg ${type}`;
+    el.textContent = text;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function validateClient(msgId = "authMsg") {
+    if (!window.supabase) {
+      setMsg(msgId, "Supabase library failed to load. Check your network or script blocker.", "err");
+      return false;
+    }
+    if (!sb) {
+      setMsg(msgId, "Set your valid SUPABASE_ANON_KEY in index.html before signing in.", "err");
+      return false;
+    }
+    return true;
+  }
 
   async function init() {
-    const { data: { session } } = await sb.auth.getSession();
-    if (session) {
-      await loadDashboard(session.user);
+    if (!validateClient("authMsg")) return;
+
+    const { data: { session }, error } = await sb.auth.getSession();
+    if (error) {
+      setMsg("authMsg", error.message, "err");
+      return;
     }
-    sb.auth.onAuthStateChange(async (_event, session) => {
-      if (session) await loadDashboard(session.user);
-      else showAuth();
+    if (session?.user) {
+      await loadDashboard(session.user);
+    } else {
+      showAuth();
+    }
+
+    sb.auth.onAuthStateChange(async (_event, nextSession) => {
+      if (nextSession?.user) {
+        await loadDashboard(nextSession.user);
+      } else {
+        showAuth();
+      }
     });
   }
 
@@ -252,41 +292,56 @@
   }
 
   async function handleAuth(mode) {
-    const email = document.getElementById("emailInput").value.trim();
+    if (!validateClient("authMsg")) return;
+
+    const email = document.getElementById("emailInput").value.trim().toLowerCase();
     const password = document.getElementById("passwordInput").value;
-    const msg = document.getElementById("authMsg");
-    msg.textContent = "";
+    setMsg("authMsg", "", "ok");
+
+    if (!email || !password) {
+      setMsg("authMsg", "Please enter both an email and a password.", "err");
+      return;
+    }
 
     const res = mode === "signin"
       ? await sb.auth.signInWithPassword({ email, password })
       : await sb.auth.signUp({ email, password });
 
     if (res.error) {
-      msg.className = "msg err";
-      msg.textContent = res.error.message;
-    } else if (mode === "signup") {
-      msg.className = "msg ok";
-      msg.textContent = "Account created! If email confirmation is enabled, check your inbox; otherwise you are signed in.";
+      setMsg("authMsg", res.error.message, "err");
+      return;
+    }
+
+    if (mode === "signup") {
+      if (res.data?.session) {
+        setMsg("authMsg", "Account created and signed in.", "ok");
+      } else {
+        setMsg("authMsg", "Account created. Check your email to confirm, or disable Confirm email in Supabase Auth.", "ok");
+      }
     }
   }
 
   async function signOut() {
-    await sb.auth.signOut();
+    if (!sb) return showAuth();
+    const { error } = await sb.auth.signOut();
+    if (error) {
+      setMsg("authMsg", error.message, "err");
+    }
     showAuth();
   }
 
   async function loadDashboard(user) {
     document.getElementById("authCard").classList.add("hidden");
     document.getElementById("userBar").classList.remove("hidden");
-    document.getElementById("userEmail").textContent = user.email;
+    document.getElementById("userEmail").textContent = user.email || "";
 
-    const { data: profile } = await sb
+    const { data: profile, error } = await sb
       .from("profiles")
       .select("role")
       .eq("id", user.id)
-      .single();
+      .maybeSingle();
 
-    if (profile && profile.role === "admin") {
+    if (!error && profile?.role === "admin") {
       document.getElementById("adminView").classList.remove("hidden");
       document.getElementById("clientView").classList.add("hidden");
       await loadStudents();
@@ -295,31 +350,32 @@
     } else {
       document.getElementById("clientView").classList.remove("hidden");
       document.getElementById("adminView").classList.add("hidden");
-      document.getElementById("clientEmailLabel").textContent = user.email;
+      document.getElementById("clientEmailLabel").textContent = user.email || "";
+      if (error) {
+        setMsg("clientTableMsg", `Could not verify admin role: ${error.message}`, "err");
+      }
       await loadClientInvoices();
     }
   }
 
-  // ADMIN FUNCTIONS
   async function addStudent() {
     const student_name = document.getElementById("newStudentName").value.trim();
     const parent_email = document.getElementById("newParentEmail").value.trim().toLowerCase();
     const default_hourly_rate = parseFloat(document.getElementById("newHourlyRate").value) || 0;
-    const msg = document.getElementById("studentMsg");
 
     if (!student_name || !parent_email) {
-      msg.className = "msg err";
-      msg.textContent = "Please enter both the student's name and login email.";
+      setMsg("studentMsg", "Please enter both the student's name and login email.", "err");
       return;
     }
 
-    const { error } = await sb.from("students").insert([{ student_name, parent_email, default_hourly_rate }]);
+    const { error } = await sb
+      .from("students")
+      .insert([{ student_name, parent_email, default_hourly_rate }]);
+
     if (error) {
-      msg.className = "msg err";
-      msg.textContent = error.message;
+      setMsg("studentMsg", error.message, "err");
     } else {
-      msg.className = "msg ok";
-      msg.textContent = `Saved ${student_name}!`;
+      setMsg("studentMsg", `Saved ${student_name}.`, "ok");
       document.getElementById("newStudentName").value = "";
       document.getElementById("newParentEmail").value = "";
       await loadStudents();
@@ -327,11 +383,24 @@
   }
 
   async function loadStudents() {
-    const { data } = await sb.from("students").select("*").order("student_name");
-    studentsCache = data || [];
+    const { data, error } = await sb.from("students").select("*").order("student_name");
     const select = document.getElementById("studentSelect");
+
+    if (error) {
+      setMsg("studentMsg", error.message, "err");
+      studentsCache = [];
+      select.innerHTML = `<option value="">Error loading students</option>`;
+      return;
+    }
+
+    studentsCache = data || [];
+    if (studentsCache.length === 0) {
+      select.innerHTML = `<option value="">No students added yet</option>`;
+      return;
+    }
+
     select.innerHTML = studentsCache.map(s =>
-      `<option value="${s.id}" data-rate="${s.default_hourly_rate}">${s.student_name} (${s.parent_email})</option>`
+      `<option value="${escapeHtml(s.id)}" data-rate="${Number(s.default_hourly_rate) || 0}">${escapeHtml(s.student_name)} (${escapeHtml(s.parent_email)})</option>`
     ).join("");
     onStudentSelect();
   }
@@ -339,7 +408,7 @@
   function onStudentSelect() {
     const select = document.getElementById("studentSelect");
     const opt = select.options[select.selectedIndex];
-    if (opt) {
+    if (opt && opt.dataset.rate !== undefined) {
       document.getElementById("rateInput").value = opt.dataset.rate;
       recalcTotal();
     }
@@ -363,90 +432,121 @@
     const hourly_rate = parseFloat(document.getElementById("rateInput").value) || 0;
     const status = document.getElementById("statusSelect").value;
     const notes = document.getElementById("notesInput").value.trim();
-    const msg = document.getElementById("invoiceMsg");
 
     if (!student_id || !billing_month) {
-      msg.className = "msg err";
-      msg.textContent = "Please select a student and billing month.";
+      setMsg("invoiceMsg", "Please select a student and billing month.", "err");
       return;
     }
 
-    const { error } = await sb.from("invoices").upsert(
-      [{ student_id, billing_month, lesson_count, lesson_length_mins, hourly_rate, status, notes }],
-      { onConflict: "student_id,billing_month" }
-    );
+    const { error } = await sb
+      .from("invoices")
+      .upsert(
+        [{ student_id, billing_month, lesson_count, lesson_length_mins, hourly_rate, status, notes }],
+        { onConflict: "student_id,billing_month" }
+      );
 
     if (error) {
-      msg.className = "msg err";
-      msg.textContent = error.message;
+      setMsg("invoiceMsg", error.message, "err");
     } else {
-      msg.className = "msg ok";
-      msg.textContent = "Monthly invoice saved and live for the parent/athlete!";
+      setMsg("invoiceMsg", "Monthly invoice saved.", "ok");
       await loadAdminInvoices();
     }
   }
 
   async function loadAdminInvoices() {
-    const { data } = await sb
+    const { data, error } = await sb
       .from("invoices")
       .select("*, students(student_name, parent_email)")
       .order("billing_month", { ascending: false });
 
     const tbody = document.getElementById("adminInvoicesBody");
-    tbody.innerHTML = (data || []).map(inv => `
-      <tr>
-        <td><strong>${inv.billing_month}</strong></td>
-        <td>${inv.students?.student_name || "—"}<br><small style="color:var(--muted)">${inv.students?.parent_email || ""}</small></td>
-        <td>${inv.lesson_count} × ${inv.lesson_length_mins} min</td>
-        <td>$${Number(inv.hourly_rate).toFixed(2)}/hr</td>
-        <td><strong>$${Number(inv.total_owing).toFixed(2)}</strong></td>
-        <td><span class="badge ${inv.status.toLowerCase()}">${inv.status}</span></td>
-        <td>
-          <button class="sm secondary" onclick="togglePaid('${inv.id}', '${inv.status}')">
-            Mark ${inv.status === "Paid" ? "Unpaid" : "Paid"}
-          </button>
-          <button class="sm danger" onclick="deleteInvoice('${inv.id}')">Delete</button>
-        </td>
-      </tr>
-    `).join("");
+    if (error) {
+      setMsg("adminTableMsg", error.message, "err");
+      tbody.innerHTML = "";
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted)">No invoices created yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.map(inv => {
+      const statusLower = String(inv.status || "Unpaid").toLowerCase();
+      return `
+        <tr>
+          <td><strong>${escapeHtml(inv.billing_month)}</strong></td>
+          <td>${escapeHtml(inv.students?.student_name || "—")}<br><small style="color:var(--muted)">${escapeHtml(inv.students?.parent_email || "")}</small></td>
+          <td>${Number(inv.lesson_count)} × ${Number(inv.lesson_length_mins)} min</td>
+          <td>$${Number(inv.hourly_rate).toFixed(2)}/hr</td>
+          <td><strong>$${Number(inv.total_owing).toFixed(2)}</strong></td>
+          <td><span class="badge ${escapeHtml(statusLower)}">${escapeHtml(inv.status)}</span></td>
+          <td>
+            <button type="button" class="sm secondary" onclick="togglePaid('${escapeHtml(inv.id)}', '${escapeHtml(inv.status)}')">
+              Mark ${inv.status === "Paid" ? "Unpaid" : "Paid"}
+            </button>
+            <button type="button" class="sm danger" onclick="deleteInvoice('${escapeHtml(inv.id)}')">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
   }
 
   async function togglePaid(id, currentStatus) {
     const next = currentStatus === "Paid" ? "Unpaid" : "Paid";
-    await sb.from("invoices").update({ status: next }).eq("id", id);
+    const { error } = await sb.from("invoices").update({ status: next }).eq("id", id);
+    if (error) {
+      setMsg("adminTableMsg", error.message, "err");
+      return;
+    }
+    setMsg("adminTableMsg", `Marked invoice as ${next}.`, "ok");
     await loadAdminInvoices();
   }
 
   async function deleteInvoice(id) {
     if (!confirm("Delete this invoice?")) return;
-    await sb.from("invoices").delete().eq("id", id);
+    const { error } = await sb.from("invoices").delete().eq("id", id);
+    if (error) {
+      setMsg("adminTableMsg", error.message, "err");
+      return;
+    }
+    setMsg("adminTableMsg", "Invoice deleted.", "ok");
     await loadAdminInvoices();
   }
 
-  // CLIENT FUNCTIONS
   async function loadClientInvoices() {
-    const { data } = await sb
+    const { data, error } = await sb
       .from("invoices")
       .select("*, students(student_name)")
       .order("billing_month", { ascending: false });
 
     const tbody = document.getElementById("clientInvoicesBody");
+    if (error) {
+      setMsg("clientTableMsg", error.message, "err");
+      tbody.innerHTML = "";
+      return;
+    }
+
     if (!data || data.length === 0) {
       tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted)">No invoices found for this email address yet.</td></tr>`;
       return;
     }
-    tbody.innerHTML = data.map(inv => `
-      <tr>
-        <td><strong>${inv.billing_month}</strong></td>
-        <td>${inv.students?.student_name || "—"}</td>
-        <td>${inv.lesson_count}</td>
-        <td>${inv.lesson_length_mins} mins</td>
-        <td>$${Number(inv.hourly_rate).toFixed(2)}/hr</td>
-        <td><strong>$${Number(inv.total_owing).toFixed(2)}</strong></td>
-        <td><span class="badge ${inv.status.toLowerCase()}">${inv.status}</span></td>
-        <td>${inv.notes || "—"}</td>
-      </tr>
-    `).join("");
+
+    tbody.innerHTML = data.map(inv => {
+      const statusLower = String(inv.status || "Unpaid").toLowerCase();
+      return `
+        <tr>
+          <td><strong>${escapeHtml(inv.billing_month)}</strong></td>
+          <td>${escapeHtml(inv.students?.student_name || "—")}</td>
+          <td>${Number(inv.lesson_count)}</td>
+          <td>${Number(inv.lesson_length_mins)} mins</td>
+          <td>$${Number(inv.hourly_rate).toFixed(2)}/hr</td>
+          <td><strong>$${Number(inv.total_owing).toFixed(2)}</strong></td>
+          <td><span class="badge ${escapeHtml(statusLower)}">${escapeHtml(inv.status)}</span></td>
+          <td>${escapeHtml(inv.notes || "—")}</td>
+        </tr>
+      `;
+    }).join("");
   }
 
   init();
